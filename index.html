@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>MTAD Threat Register</title>
+<style>
+  :root { --page: #e4e1da; --card: #f3f1ec; --ink: #1e2935; --ink2: #6a6d70; --navy: #1e2935; --accent: #2c4560; --gold: #b39a68; --line: #d6d1c7; --bad: #a8432f; }
+  html, body { margin: 0; min-height: 100%; background: var(--page); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+  .gate-card { width: min(420px, 100%); background: var(--card); border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+  .gate-head { background: var(--navy); color: #f3f1ec; padding: 20px 22px; border-bottom: 2px solid var(--gold); }
+  .gate-head h1 { margin: 0; font: 400 24px/1.2 Georgia, "Times New Roman", serif; }
+  .gate-head p { margin: 4px 0 0; font-size: 13px; color: #b5ad9c; }
+  form { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 12px; }
+  label { font-size: 13px; font-weight: 600; color: var(--ink2); display: flex; flex-direction: column; gap: 6px; }
+  input[type=password] { font: inherit; font-size: 16px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: #faf9f6; color: var(--ink); }
+  input[type=password]:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .remember { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; color: var(--ink); }
+  button { font: inherit; font-size: 15px; font-weight: 700; padding: 11px 14px; border: 0; border-radius: 8px; background: var(--accent); color: #f3f1ec; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .msg { margin: 0; font-size: 13.5px; min-height: 1.2em; }
+  .msg.bad { color: var(--bad); font-weight: 600; }
+  .foot { padding: 10px 22px; font-size: 11.5px; color: var(--ink2); border-top: 1px solid var(--line); }
+</style>
+</head><body>
+<main class="gate" id="gate">
+  <div class="gate-card">
+    <div class="gate-head"><h1>MTAD Threat Register</h1><p>Enter the team passcode to open the dashboard.</p></div>
+    <form id="f">
+      <label>Team passcode<input type="password" id="pc" autocomplete="current-password" required autofocus></label>
+      <label class="remember"><input type="checkbox" id="rem" checked> Remember on this device</label>
+      <button type="submit" id="go">Open dashboard</button>
+      <p class="msg" id="msg" role="status"></p>
+    </form>
+    <div class="foot">Developed by Zulhilmi · © 2026 Zulhilmi. All rights reserved.</div>
+  </div>
+</main>
+<script>
+(function () {
+  var KEY = 'mtad.passcode';
+  var f = document.getElementById('f'), pc = document.getElementById('pc'), rem = document.getElementById('rem'), go = document.getElementById('go'), msg = document.getElementById('msg');
+  function say(t, bad) { msg.textContent = t; msg.className = 'msg' + (bad ? ' bad' : ''); }
+  function store(get, val) { try { if (get) return localStorage.getItem(KEY); if (val == null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, val); } catch (e) { return null; } }
+  if (!window.crypto || !crypto.subtle || !window.DecompressionStream) {
+    say('This browser is too old to open the dashboard. Please use a recent Chrome, Edge, Safari or Firefox.', true);
+    go.disabled = true; return;
+  }
+  async function unlock(code) {
+    var res = await fetch('mtad-update.bin?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('fetch');
+    var raw = new Uint8Array(await res.arrayBuffer());
+    if (String.fromCharCode.apply(null, raw.slice(0, 5)) !== 'MTAD1') throw new Error('format');
+    var salt = raw.slice(5, 21), iv = raw.slice(21, 33), body = raw.slice(33);
+    var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
+    var key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: 120000, hash: 'SHA-1' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    var plain;
+    try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv, tagLength: 128 }, key, body); }
+    catch (e) { throw new Error('pass'); }
+    var text = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    return JSON.parse(text);
+  }
+  function show(pkg) {
+    var files = pkg.files, urls = {};
+    ['data.js', 'dash-shim.js', 'app.css'].forEach(function (n) {
+      urls[n] = URL.createObjectURL(new Blob([files[n]], { type: n.endsWith('.css') ? 'text/css' : 'text/javascript' }));
+    });
+    var html = files['index.html']
+      .replace('<script src="app-update.js"><\/script>', '')
+      .replace('src="data.js"', 'src="' + urls['data.js'] + '"')
+      .replace('src="dash-shim.js"', 'src="' + urls['dash-shim.js'] + '"')
+      .replace('href="app.css"', 'href="' + urls['app.css'] + '"');
+    document.open(); document.write(html); document.close();
+  }
+  async function open(code, silent) {
+    go.disabled = true; say('Opening...');
+    try {
+      var pkg = await unlock(code);
+      if (rem.checked) store(false, code); else store(false, null);
+      show(pkg);
+    } catch (e) {
+      go.disabled = false;
+      if (e.message === 'pass') { store(false, null); say(silent ? 'The team passcode has changed. Enter the new one.' : 'That passcode is not right. Check it and try again.', true); pc.focus(); }
+      else say('The dashboard could not be loaded. Check the internet connection and try again.', true);
+    }
+  }
+  f.addEventListener('submit', function (e) { e.preventDefault(); if (pc.value) open(pc.value, false); });
+  var saved = store(true);
+  if (saved) open(saved, true);
+})();
+</script>
+</body></html>
