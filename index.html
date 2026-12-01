@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MTAD"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#1e2935">
 <title>MTAD DASHBOARD</title>
 <meta property="og:title" content="MTAD DASHBOARD">
 <meta property="og:description" content="HRC reliability threat register (MTAD). Team passcode required.">
@@ -72,7 +73,7 @@
       .replace('src="data.js"', 'src="' + urls['data.js'] + '"')
       .replace('src="dash-shim.js"', 'src="' + urls['dash-shim.js'] + '"')
       .replace('href="app.css"', 'href="' + urls['app.css'] + '"')
-      .replace(/<title>[^<]*<\/title>/, '<title>MTAD DASHBOARD</title>');
+      .replace(/<title>[^<]*<\/title>/, '<title>MTAD DASHBOARD</title><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MTAD"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#1e2935">');
     document.open(); document.write(html); document.close();
   }
   async function open(code, silent) {
